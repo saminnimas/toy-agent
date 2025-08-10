@@ -5,50 +5,89 @@ from google import genai
 from google.genai import types
 from dotenv import load_dotenv
 
-from config import system_prompt
+from config import system_prompt, MAX_ITER
 from call_function import call_function, available_functions
-
-load_dotenv()
-api_key = os.environ.get("GEMINI_API_KEY")
-client = genai.Client(api_key=api_key)
 
 
 def main():
-    if len(sys.argv) > 1:
-        messages = [
-            types.Content(role="user", parts=[types.Part(text=sys.argv[1])]),
-        ]
-        # print(sys.argv[1])
-        response = client.models.generate_content(
-            model="gemini-2.0-flash-001",
-            contents=messages,
-            config=types.GenerateContentConfig(
-                tools=[available_functions], system_instruction=system_prompt
-            ),
-        )
-        
-        if len(sys.argv) >= 3 and sys.argv[2] == "--verbose":
-            print(f"User prompt: {sys.argv[1]}")
-            print("Prompt tokens: " + '{' + f"{response.usage_metadata.prompt_token_count}" + '}')
-            print("Response tokens: " + '{' + f"{response.usage_metadata.candidates_token_count}" + '}')
+    load_dotenv()
 
-        if len(response.function_calls) > 0:
-            function_call_part = response.function_calls[0]
-            print(f"Calling function: {function_call_part.name}({function_call_part.args})")
-        else:
-            print(response.text)
+    verbose = "--verbose" in sys.argv
+    args = []
+    for arg in sys.argv[1:]:
+        if not arg.startswith("--"):
+            args.append(arg)
 
-        exit(0)
-    else:
-        print("No argument provided. Please provide a prompt as an argument.") 
-        exit(1)
+    if not args:
+        print("You're Agent Here")
+        print('\nUsage: python main.py "your prompt here" [--verbose]')
+        print('Example: python main.py "How do I fix the calculator?"')
+        sys.exit(1)
+
+    api_key = os.environ.get("GEMINI_API_KEY")
+    client = genai.Client(api_key=api_key)
+
+    user_prompt = " ".join(args)
+
+    if verbose:
+        print(f"User prompt: {user_prompt}\n")
+
+    messages = [
+        types.Content(role="user", parts=[types.Part(text=user_prompt)]),
+    ]
+
+    iterations = 0
+    while True:
+        iterations += 1
+        if iterations > MAX_ITER:
+            print(f"Maximum iterations ({MAX_ITER}) reached, exiting.")
+            sys.exit(1)
+        try:
+            final_response = generate_content(client, messages, verbose)
+            if final_response:
+                print(f"\nFinal response: {final_response}")
+                break
+        except Exception as e:
+            print(f"Error in generate_content: {e}")
+
+
+def generate_content(client, messages, verbose):
+    response = client.models.generate_content(
+        model="gemini-2.0-flash-001",
+        contents=messages,
+        config=types.GenerateContentConfig(
+            tools=[available_functions], system_instruction=system_prompt
+        ),
+    )
+    if verbose:
+        print("Prompt tokens:", response.usage_metadata.prompt_token_count)
+        print("Response tokens:", response.usage_metadata.candidates_token_count)
+
+    if response.candidates:
+        for candidate in response.candidates:
+            messages.append(candidate.content)
+
+    if not response.function_calls:
+        return response.text
+
+    function_responses = []
+    for function_call_part in response.function_calls:
+        function_call_result = call_function(function_call_part, verbose)
+        if (
+            not function_call_result.parts
+            or not function_call_result.parts[0].function_response
+        ):
+            raise Exception("empty function call result")
+        if verbose:
+            print(f"-> {function_call_result.parts[0].function_response.response}")
+        function_responses.append(function_call_result.parts[0])
+
+    if not function_responses:
+        raise Exception("no function responses generated, exiting.")
     
-    # # print("Hello from aiagent!")
-    # print(response.text)
+    messages.append(types.Content(role="tool", parts=function_responses))
 
-    # print(f"Prompt tokens: {response.usage_metadata.prompt_token_count}")
-    # print(f"Response tokens: {response.usage_metadata.candidates_token_count}")
-    
+
 
 if __name__ == "__main__":
     main()

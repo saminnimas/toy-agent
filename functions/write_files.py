@@ -27,7 +27,7 @@ schema_write_file = types.FunctionDeclaration(
     parameters=types.Schema(
         type=types.Type.OBJECT,
         properties={
-            "file": types.Schema(
+            "file_path": types.Schema(
                 type=types.Type.STRING,
                 description="The path to the file to write, relative to the working directory. If the file does not exist, it will be created.",
             ),
@@ -36,6 +36,7 @@ schema_write_file = types.FunctionDeclaration(
                 description="Content to write to the file. If the file already exists, it will be overwritten.",
             ),
         },
+        required=["file_path", "content"],
     ),
 )
 

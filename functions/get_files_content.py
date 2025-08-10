@@ -27,15 +27,16 @@ def get_file_content(working_directory, file_path):
 
 schema_get_file_content = types.FunctionDeclaration(
     name="get_file_content",
-    description="Gets file's content in the specified directory and truncates characters if total characters exceeds the MAX_CHARS threshold, constrained to the working directory.",
+    description=f"Gets file's content in the specified directory and truncates characters if total characters exceeds the {MAX_CHARS} threshold, constrained to the working directory.",
     parameters=types.Schema(
         type=types.Type.OBJECT,
         properties={
-            "file": types.Schema(
+            "file_path": types.Schema(
                 type=types.Type.STRING,
                 description="The name of the file, relative to the working directory. Throws an error if the file is not found or is not a regular file.",
             ),
         },
+        required=["file_path"],
     ),
 )
 

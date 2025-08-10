@@ -11,3 +11,6 @@ wheels/
 
 .env
 rav.yaml
+TODO.md
+uv.lock
+.python-version
